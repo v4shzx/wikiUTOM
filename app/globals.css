@@ -146,3 +146,54 @@
     @apply tracking-tight;
   }
 }
+
+/* ==========================================================================
+   Estilos de Accesibilidad
+   ========================================================================== */
+html.high-contrast {
+  filter: contrast(135%);
+}
+
+html.grayscale-mode {
+  filter: grayscale(100%);
+}
+
+html.high-contrast.grayscale-mode {
+  filter: contrast(135%) grayscale(100%);
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+html.readable-font {
+  letter-spacing: 0.035em !important;
+  word-spacing: 0.07em !important;
+}
+
+html.readable-font p,
+html.readable-font span,
+html.readable-font a,
+html.readable-font li,
+html.readable-font input,
+html.readable-font textarea {
+  line-height: 1.65 !important;
+}
+
+html.underline-links a,
+html.underline-links button[class*="underline-offset"] {
+  text-decoration: underline !important;
+  text-underline-offset: 4px !important;
+}
+
+html[data-text-size="115"] {
+  font-size: 115% !important;
+}
+
+html[data-text-size="125"] {
+  font-size: 125% !important;
+}

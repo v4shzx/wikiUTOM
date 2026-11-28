@@ -13,8 +13,30 @@ interface Particle {
   phase: number
 }
 
-export default function PlexusEffect() {
+interface PlexusEffectProps {
+  colorMode?: 'emerald' | 'navy'
+}
+
+const COLOR_THEMES = {
+  emerald: {
+    line: [110, 231, 183],
+    mouse: [167, 243, 208],
+    particle: [52, 211, 153],
+  },
+  navy: {
+    line: [147, 197, 253],
+    mouse: [191, 219, 254],
+    particle: [96, 165, 250],
+  },
+}
+
+export default function PlexusEffect({ colorMode = 'emerald' }: PlexusEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const colorModeRef = useRef(colorMode)
+
+  useEffect(() => {
+    colorModeRef.current = colorMode
+  }, [colorMode])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -32,6 +54,11 @@ export default function PlexusEffect() {
     const MAX_PARTICLES = 140
     const MIN_PARTICLES = 50
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    const initialTheme = COLOR_THEMES[colorModeRef.current] || COLOR_THEMES.emerald
+    const currentLine = [...initialTheme.line]
+    const currentMouse = [...initialTheme.mouse]
+    const currentParticle = [...initialTheme.particle]
 
     const mouse = { x: -9999, y: -9999 }
     let particles: Particle[] = []
@@ -77,6 +104,26 @@ export default function PlexusEffect() {
       const time = performance.now() / 1000
       ctx.clearRect(0, 0, width, height)
 
+      // Transición fluida de color hacia el modo actual
+      const targetTheme = COLOR_THEMES[colorModeRef.current] || COLOR_THEMES.emerald
+      for (let i = 0; i < 3; i++) {
+        currentLine[i] += (targetTheme.line[i] - currentLine[i]) * 0.06
+        currentMouse[i] += (targetTheme.mouse[i] - currentMouse[i]) * 0.06
+        currentParticle[i] += (targetTheme.particle[i] - currentParticle[i]) * 0.06
+      }
+
+      const lineR = Math.round(currentLine[0])
+      const lineG = Math.round(currentLine[1])
+      const lineB = Math.round(currentLine[2])
+
+      const mouseR = Math.round(currentMouse[0])
+      const mouseG = Math.round(currentMouse[1])
+      const mouseB = Math.round(currentMouse[2])
+
+      const dotR = Math.round(currentParticle[0])
+      const dotG = Math.round(currentParticle[1])
+      const dotB = Math.round(currentParticle[2])
+
       for (const p of particles) {
         const dx = p.x - mouse.x
         const dy = p.y - mouse.y
@@ -110,7 +157,7 @@ export default function PlexusEffect() {
           const dist = Math.hypot(dx, dy)
           if (dist < LINK_DISTANCE) {
             const alpha = (1 - dist / LINK_DISTANCE) * 0.35
-            ctx.strokeStyle = `rgba(110, 231, 183, ${alpha})`
+            ctx.strokeStyle = `rgba(${lineR}, ${lineG}, ${lineB}, ${alpha})`
             ctx.beginPath()
             ctx.moveTo(a.x, a.y)
             ctx.lineTo(b.x, b.y)
@@ -123,7 +170,7 @@ export default function PlexusEffect() {
         const mdist = Math.hypot(mdx, mdy)
         if (mdist < MOUSE_LINK_DISTANCE) {
           const alpha = (1 - mdist / MOUSE_LINK_DISTANCE) * 0.5
-          ctx.strokeStyle = `rgba(167, 243, 208, ${alpha})`
+          ctx.strokeStyle = `rgba(${mouseR}, ${mouseG}, ${mouseB}, ${alpha})`
           ctx.beginPath()
           ctx.moveTo(a.x, a.y)
           ctx.lineTo(mouse.x, mouse.y)
@@ -133,15 +180,21 @@ export default function PlexusEffect() {
 
       for (const p of particles) {
         const pulse = p.r + Math.sin(time * 2 + p.phase) * 0.35
-        ctx.fillStyle = 'rgba(52, 211, 153, 0.85)'
+        ctx.fillStyle = `rgba(${dotR}, ${dotG}, ${dotB}, 0.85)`
         ctx.beginPath()
         ctx.arc(p.x, p.y, Math.max(0.4, pulse), 0, Math.PI * 2)
         ctx.fill()
       }
 
-      if (!reduceMotion) {
+      const isMotionReduced = reduceMotion || document.documentElement.classList.contains('reduce-motion')
+      if (!isMotionReduced) {
         raf = requestAnimationFrame(draw)
       }
+    }
+
+    const handleA11yChange = () => {
+      cancelAnimationFrame(raf)
+      draw()
     }
 
     resize()
@@ -149,11 +202,13 @@ export default function PlexusEffect() {
     window.addEventListener('resize', resize)
     window.addEventListener('pointermove', handlePointerMove)
     document.addEventListener('mouseleave', handleMouseLeave)
+    window.addEventListener('a11y-change', handleA11yChange)
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('resize', resize)
       window.removeEventListener('pointermove', handlePointerMove)
       document.removeEventListener('mouseleave', handleMouseLeave)
+      window.removeEventListener('a11y-change', handleA11yChange)
     }
   }, [])
 

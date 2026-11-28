@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import { Geist } from 'next/font/google'
 import type { Metadata, Viewport } from 'next'
 import './globals.css'
+import AccessibilityWidget from '@/components/accessibility-widget'
 
 // Geist: tipografía por defecto de shadcn/ui
 const geist = Geist({
@@ -43,6 +44,7 @@ export default function RootLayout({
     <html lang="es" className={geist.variable} suppressHydrationWarning>
       <body className="font-sans antialiased">
         {children}
+        <AccessibilityWidget />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
