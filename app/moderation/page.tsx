@@ -93,6 +93,7 @@ export default function ModerationPage() {
   const [actionLoading, setActionLoading] = useState<number | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<ModThread | null>(null)
   const [deletePhysical, setDeletePhysical] = useState(false)
+  const [logoutConfirm, setLogoutConfirm] = useState(false)
 
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [reports, setReports] = useState<Record<number, Report[]>>({})
@@ -286,7 +287,11 @@ export default function ModerationPage() {
 
 
   const handleLogout = async () => {
-    if (!window.confirm('¿Cerrar sesión?')) return
+    setLogoutConfirm(true)
+  }
+
+  const confirmLogout = async () => {
+    setLogoutConfirm(false)
     await supabase.auth.signOut()
     router.replace('/')
   }
@@ -467,6 +472,22 @@ export default function ModerationPage() {
               <Button variant="destructive" onClick={confirmDelete} disabled={actionLoading !== null}>
                 {actionLoading !== null ? "Eliminando..." : "Eliminar"}
               </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Diálogo de confirmación de cierre de sesión */}
+        <Dialog open={logoutConfirm} onOpenChange={(open) => { if (!open) setLogoutConfirm(false) }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Cerrar sesión</DialogTitle>
+              <DialogDescription>
+                ¿Seguro que quieres cerrar sesión?
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setLogoutConfirm(false)}>Cancelar</Button>
+              <Button variant="destructive" onClick={confirmLogout}>Cerrar sesión</Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>

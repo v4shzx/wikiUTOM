@@ -226,6 +226,7 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
   const supabase = createClient()
   const [activeTab, setActiveTab] = useState<FeedTab>('Para ti')
   const [openThread, setOpenThread] = useState<number | null>(null)
+  const [logoutConfirm, setLogoutConfirm] = useState(false)
   const [detailThreadId, setDetailThreadId] = useState<number | null>(null)
   const [saved, setSaved] = useState<number[]>([])
   // Voto actual del usuario por hilo (1, -1); el score de cada hilo ya lo incluye
@@ -889,7 +890,11 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
   }
 
   const handleLogout = () => {
-    if (!window.confirm('¿Cerrar sesión?')) return
+    setLogoutConfirm(true)
+  }
+
+  const confirmLogout = () => {
+    setLogoutConfirm(false)
     onLogout()
   }
 
@@ -2523,6 +2528,22 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
             <Button onClick={handleReportThread} disabled={reporting}>
               {reporting ? <Loader2 className="animate-spin" /> : <Flag />} Enviar reporte
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Diálogo: Cerrar sesión */}
+      <Dialog open={logoutConfirm} onOpenChange={(open) => { if (!open) setLogoutConfirm(false) }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cerrar sesión</DialogTitle>
+            <DialogDescription>
+              ¿Seguro que quieres cerrar sesión?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="outline" />}>Cancelar</DialogClose>
+            <Button variant="destructive" onClick={confirmLogout}>Cerrar sesión</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
