@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import PlexusEffect from '@/components/plexus-effect'
 import {
@@ -73,6 +73,19 @@ export default function LoginView({ onLogin }: LoginViewProps) {
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
 
+  // Restaurar un mensaje de error pendiente tras un cierre de sesión (p. ej. sin permisos de moderador)
+  useEffect(() => {
+    try {
+      const pending = sessionStorage.getItem('login-error')
+      if (pending) {
+        setErrorMessage(pending)
+        sessionStorage.removeItem('login-error')
+      }
+    } catch {
+      // Ignorar
+    }
+  }, [])
+
   // Modal recuperación de contraseña
   const [forgotModal, setForgotModal] = useState(false)
 
@@ -131,6 +144,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
     console.log('MOD ERROR:', modError)
 
     if (modError) {
+      try { sessionStorage.setItem('login-error', `No se pudo verificar permisos: ${modError.message}`) } catch { /* ignore */ }
       await supabase.auth.signOut()
       setIsLoading(false)
       setErrorMessage(`No se pudo verificar permisos: ${modError.message}`)
@@ -138,6 +152,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
     }
 
     if (!moderator) {
+      try { sessionStorage.setItem('login-error', 'No tienes permisos de moderador') } catch { /* ignore */ }
       await supabase.auth.signOut()
       setIsLoading(false)
       setErrorMessage('No tienes permisos de moderador')
