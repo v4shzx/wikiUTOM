@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import PlexusEffect from '@/components/plexus-effect'
 import {
   Mail, Lock, Eye, EyeOff, ArrowRight, ShieldCheck,
@@ -63,6 +64,7 @@ const infoContent = {
 }
 
 export default function LoginView({ onLogin }: LoginViewProps) {
+  const router = useRouter()
   const [isModerator, setIsModerator] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -93,20 +95,58 @@ export default function LoginView({ onLogin }: LoginViewProps) {
     }
 
     setIsLoading(true)
-    // Se guarda antes de iniciar sesión: onAuthStateChange se dispara durante signInWithPassword
-    onLogin(rememberMe)
-    const { error } = await createClient().auth.signInWithPassword({
+
+    const supabase = createClient()
+    const { data, error } = await supabase.auth.signInWithPassword({
       email: toAuthEmail(email),
       password,
     })
-    setIsLoading(false)
-    if (error) {
+
+    console.log('AUTH USER:', data?.user)
+    console.log('AUTH USER ID:', data?.user?.id)
+
+    if (error || !data?.user) {
+      setIsLoading(false)
       setErrorMessage(
-        error.message === 'Invalid login credentials'
+        error?.message === 'Invalid login credentials'
           ? 'Matrícula o contraseña incorrectas.'
           : 'No se pudo iniciar sesión. Revisa tu conexión e inténtalo de nuevo.'
       )
+      return
     }
+
+    if (!isModerator) {
+      onLogin(rememberMe)
+      setIsLoading(false)
+      return
+    }
+
+    const { data: moderator, error: modError } = await supabase
+      .from('mods')
+      .select('*')
+      .eq('user_id', data.user.id)
+      .maybeSingle()
+
+    console.log('MODERATOR:', moderator)
+    console.log('MOD ERROR:', modError)
+
+    if (modError) {
+      await supabase.auth.signOut()
+      setIsLoading(false)
+      setErrorMessage(`No se pudo verificar permisos: ${modError.message}`)
+      return
+    }
+
+    if (!moderator) {
+      await supabase.auth.signOut()
+      setIsLoading(false)
+      setErrorMessage('No tienes permisos de moderador')
+      return
+    }
+
+    onLogin(rememberMe)
+    setIsLoading(false)
+    router.push('/moderation')
   }
 
   const openInfo = (key: keyof typeof infoContent) => {
