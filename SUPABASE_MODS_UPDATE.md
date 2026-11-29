@@ -371,6 +371,14 @@ CREATE POLICY "Mods leen reportes"
   USING (EXISTS (SELECT 1 FROM public.mods WHERE user_id = auth.uid()));
 ```
 
+Y para que cualquier usuario autenticado pueda reportar una publicación (un reporte por usuario y hilo):
+
+```sql
+CREATE POLICY "Usuarios crean reportes"
+  ON public.thread_reports FOR INSERT TO authenticated
+  WITH CHECK (auth.uid() = reported_by);
+```
+
 # Flujo completo del sis*ema
 
 ```text

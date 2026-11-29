@@ -68,8 +68,11 @@ export default function PlexusEffect({ colorMode = 'emerald' }: PlexusEffectProp
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect()
-      width = rect.width
-      height = rect.height
+      const w = rect.width || window.innerWidth || 1
+      const h = rect.height || window.innerHeight || 1
+      if (w < 10 || h < 10) return // evita resetear a dimensiones vacías
+      width = w
+      height = h
       canvas.width = Math.floor(width * DPR)
       canvas.height = Math.floor(height * DPR)
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0)
@@ -142,8 +145,10 @@ export default function PlexusEffect({ colorMode = 'emerald' }: PlexusEffectProp
         }
         p.x += p.vx
         p.y += p.vy
-        if (p.x <= 0 || p.x >= width) p.vx *= -1
-        if (p.y <= 0 || p.y >= height) p.vy *= -1
+        if (p.x <= 0) { p.x = 0; p.vx = Math.abs(p.vx) }
+        if (p.x >= width) { p.x = width; p.vx = -Math.abs(p.vx) }
+        if (p.y <= 0) { p.y = 0; p.vy = Math.abs(p.vy) }
+        if (p.y >= height) { p.y = height; p.vy = -Math.abs(p.vy) }
       }
 
       ctx.lineWidth = 1
@@ -186,10 +191,8 @@ export default function PlexusEffect({ colorMode = 'emerald' }: PlexusEffectProp
         ctx.fill()
       }
 
-      const isMotionReduced = reduceMotion || document.documentElement.classList.contains('reduce-motion')
-      if (!isMotionReduced) {
-        raf = requestAnimationFrame(draw)
-      }
+      // Mantener la animación en bucle infinito
+      raf = requestAnimationFrame(draw)
     }
 
     const handleA11yChange = () => {
@@ -212,5 +215,5 @@ export default function PlexusEffect({ colorMode = 'emerald' }: PlexusEffectProp
     }
   }, [])
 
-  return <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />
+  return <canvas ref={canvasRef} aria-hidden="true" className="fixed inset-0 h-full w-full" />
 }

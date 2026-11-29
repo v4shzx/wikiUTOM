@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   AlertCircle, ArrowLeft, AtSign, Bell, BellOff, Bookmark, Check, CheckCheck, ChevronDown, ChevronRight, Circle,
-  Download, Eye, EyeOff, FileText, GraduationCap, Hash, Home, ImagePlus, KeyRound, Link2, Loader2, LogOut,
+  Download, Eye, EyeOff, FileText, Flag, GraduationCap, Hash, Home, ImagePlus, KeyRound, Link2, Loader2, LogOut,
   Megaphone, Menu, MessageCircle, MoreHorizontal, Paperclip, Save, Search, Send, Settings, Share2,
   Sliders, Sparkles, ThumbsDown, ThumbsUp, Trash2, TrendingUp,
   X, User
@@ -226,10 +226,18 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
   const supabase = createClient()
   const [activeTab, setActiveTab] = useState<FeedTab>('Para ti')
   const [openThread, setOpenThread] = useState<number | null>(null)
+  const [detailThreadId, setDetailThreadId] = useState<number | null>(null)
   const [saved, setSaved] = useState<number[]>([])
   // Voto actual del usuario por hilo (1, -1); el score de cada hilo ya lo incluye
   const [votes, setVotes] = useState<Record<number, number>>({})
   const [modal, setModal] = useState(false)
+
+  // Reporte de publicaciones
+  const [reportModal, setReportModal] = useState(false)
+  const [reportThreadId, setReportThreadId] = useState<number | null>(null)
+  const [reportReason, setReportReason] = useState('Spam')
+  const [reportDescription, setReportDescription] = useState('')
+  const [reporting, setReporting] = useState(false)
   const [mobileMenu, setMobileMenu] = useState(false)
   // Primer acceso con la matrícula como contraseña: se abre Ajustes para cambiarla
   const [currentView, setCurrentView] = useState<'feed' | 'settings'>(user.mustChangePassword ? 'settings' : 'feed')
@@ -530,6 +538,11 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
   useEffect(() => {
     if (openThread !== null && !comments[openThread]) loadComments(openThread)
   }, [openThread])
+
+  // Vista independiente de un hilo: cargar sus comentarios
+  useEffect(() => {
+    if (detailThreadId !== null && !comments[detailThreadId]) loadComments(detailThreadId)
+  }, [detailThreadId])
 
   // Tiempo real: comentarios de otros usuarios y notificaciones nuevas
   useEffect(() => {
@@ -840,6 +853,46 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
     }))
   }
 
+  const openReportModal = (threadId: number) => {
+    setReportThreadId(threadId)
+    setReportReason('Spam')
+    setReportDescription('')
+    setReportModal(true)
+  }
+
+  const handleReportThread = async () => {
+    if (reportThreadId === null || reporting) return
+    setReporting(true)
+    try {
+      const { error } = await supabase
+        .from('thread_reports')
+        .insert({
+          thread_id: reportThreadId,
+          reason: reportReason,
+          description: reportDescription.trim() || null,
+        })
+      if (error) {
+        if (error.code === '23505') {
+          showToast('Ya has reportado esta publicación')
+        } else {
+          showToast('No se pudo enviar el reporte')
+        }
+        return
+      }
+      showToast('Publicación reportada. Gracias por tu ayuda.')
+      setReportModal(false)
+    } catch {
+      showToast('No se pudo enviar el reporte')
+    } finally {
+      setReporting(false)
+    }
+  }
+
+  const handleLogout = () => {
+    if (!window.confirm('¿Cerrar sesión?')) return
+    onLogout()
+  }
+
   const isCareersView = activeNav === 'categories'
 
   const toggleCategory = (category: string) =>
@@ -870,7 +923,9 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
     const own = careerCategory[user.career]
     filteredThreads.sort((a, b) => Number(b.category === own) - Number(a.category === own))
   } else if (!isCareersView && activeTab === 'En tendencia') {
-    filteredThreads.sort((a, b) => threadScore(b) - threadScore(a))
+    filteredThreads.sort((a, b) => (b.upvotes ?? 0) - (a.upvotes ?? 0))
+    // Top 10 posts con mayor cantidad de reacciones, en orden descendente
+    if (filteredThreads.length > 10) filteredThreads.splice(10)
   }
 
   // Temas populares: las etiquetas más usadas en los hilos publicados
@@ -891,6 +946,220 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
   }, [])
 
   const activeItemClass = 'bg-primary/10 text-primary hover:bg-primary/15 hover:text-primary'
+
+  // Vista independiente de un solo post con sus comentarios
+  if (detailThreadId !== null) {
+    const thread = threads.find((t) => t.id === detailThreadId)
+    return (
+      <div className="min-h-screen bg-muted/40 text-foreground">
+        <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
+          <div className="mx-auto flex h-16 max-w-3xl items-center gap-3 px-4">
+            <Button variant="ghost" size="sm" onClick={() => setDetailThreadId(null)}>
+              <ArrowLeft /> Volver
+            </Button>
+            <span className="text-sm font-medium text-muted-foreground">Detalle de publicación</span>
+          </div>
+        </header>
+        <main className="mx-auto max-w-3xl px-4 py-6">
+          {!thread ? (
+            <Card>
+              <CardContent className="py-10 text-center text-sm text-muted-foreground">
+                No se encontró la publicación.
+                <div className="mt-3">
+                  <Button variant="link" size="sm" onClick={() => setDetailThreadId(null)}>Volver al feed</Button>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="overflow-hidden">
+              <CardHeader>
+                <div className="flex items-start gap-3">
+                  <Avatar size="lg">
+                    <AvatarFallback className="text-xs font-semibold text-foreground">{thread.initials}</AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="text-sm font-medium">{thread.author}</span>
+                      <Badge variant="secondary" className={cn('rounded-md', thread.accent)}>{thread.career}</Badge>
+                      <span className="text-xs text-muted-foreground">· {timeAgo(thread.createdAt)}</span>
+                    </div>
+                    <div className="mt-0.5 text-xs text-muted-foreground">{thread.role}</div>
+                  </div>
+                </div>
+                <CardAction>
+                  {(thread.authorId === user.id || user.isAdmin) && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted-foreground hover:text-destructive"
+                      onClick={() => { deleteThread(thread); setDetailThreadId(null) }}
+                      aria-label="Eliminar hilo"
+                    >
+                      <Trash2 />
+                    </Button>
+                  )}
+                </CardAction>
+              </CardHeader>
+              <CardContent>
+                <div className="mb-2 flex items-center gap-2">
+                  <Badge variant="outline" className="rounded-md text-muted-foreground">{thread.category}</Badge>
+                </div>
+                <h1 className="text-xl font-bold leading-snug sm:text-2xl">{thread.title}</h1>
+                <p className="mt-3 text-sm leading-6 whitespace-pre-line text-foreground">{thread.body}</p>
+                {thread.tags && (
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {thread.tags.map((tag) => (
+                      <Button key={tag} variant="secondary" size="xs" className="rounded-full text-primary" onClick={() => { setDetailThreadId(null); searchFor(tag) }}>
+                        #{tag}
+                      </Button>
+                    ))}
+                  </div>
+                )}
+                {thread.image && (
+                  <img src={thread.image.url} alt={thread.image.name} className="mt-4 max-h-96 w-full rounded-lg border object-cover" />
+                )}
+                {thread.attachment && (
+                  <div className="mt-4 flex items-center gap-3 rounded-lg border bg-muted/40 p-3">
+                    <div className="flex size-9 items-center justify-center rounded-lg bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400">
+                      <FileText className="size-[18px]" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium">{thread.attachment.name}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {thread.attachment.size ? `${thread.attachment.size} · ` : ''}Documento de estudio
+                      </div>
+                    </div>
+                    <a
+                      href={thread.attachment.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download={thread.attachment.name}
+                      className={cn(buttonVariants({ variant: 'ghost', size: 'icon-sm' }), 'ml-auto')}
+                      aria-label={`Descargar ${thread.attachment.name}`}
+                    >
+                      <Download />
+                    </a>
+                  </div>
+                )}
+              </CardContent>
+              <CardFooter className="flex-col items-stretch gap-0 bg-transparent p-0">
+                <div className="flex items-center gap-1 px-4 py-2">
+                  <div className="flex items-center rounded-lg border bg-muted/40 overflow-hidden">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => toggleVote(thread.id, 1)}
+                      aria-pressed={votes[thread.id] === 1}
+                      className={cn(
+                        'h-7 gap-1.5 rounded-none px-2.5 text-xs font-medium transition-colors',
+                        votes[thread.id] === 1
+                          ? 'bg-primary/10 text-primary hover:bg-primary/15'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                      aria-label="Me gusta"
+                    >
+                      <ThumbsUp className="size-3.5" />
+                      <span className="tabular-nums">{thread.upvotes ?? 0}</span>
+                    </Button>
+                    <Separator orientation="vertical" className="h-3.5 self-center" />
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => toggleVote(thread.id, -1)}
+                      aria-pressed={votes[thread.id] === -1}
+                      className={cn(
+                        'h-7 gap-1.5 rounded-none px-2.5 text-xs font-medium transition-colors',
+                        votes[thread.id] === -1
+                          ? 'bg-destructive/10 text-destructive hover:bg-destructive/15'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                      aria-label="No me gusta"
+                    >
+                      <ThumbsDown className="size-3.5" />
+                      <span className="tabular-nums">{thread.downvotes ?? 0}</span>
+                    </Button>
+                  </div>
+
+                  <div className="ml-auto flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => toggleSave(thread.id)}
+                      className={cn(saved.includes(thread.id) ? 'bg-primary/10 text-primary' : 'text-muted-foreground')}
+                      aria-label={saved.includes(thread.id) ? 'Quitar de guardados' : 'Guardar hilo'}
+                      aria-pressed={saved.includes(thread.id)}
+                    >
+                      <Bookmark fill={saved.includes(thread.id) ? 'currentColor' : 'none'} />
+                    </Button>
+                    <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => shareThread(thread)} aria-label="Compartir">
+                      <Share2 />
+                    </Button>
+                    <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => copyThreadLink(thread.id)} aria-label="Copiar enlace">
+                      <Link2 />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted-foreground hover:text-destructive"
+                      onClick={() => openReportModal(thread.id)}
+                      aria-label="Denunciar publicación"
+                    >
+                      <Flag />
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Comentarios */}
+                <div className="border-t bg-muted/40 px-4 py-4">
+                  <div className="flex flex-col gap-3">
+                    {!comments[thread.id] && thread.replies > 0 && (
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                        <Loader2 className="size-3.5 animate-spin" /> Cargando respuestas...
+                      </div>
+                    )}
+                    {(comments[thread.id] || []).map((comment) => (
+                      <div key={comment.id} className="flex gap-3">
+                        <Avatar>
+                          <AvatarFallback className="bg-card text-[10px] font-semibold">{comment.initials}</AvatarFallback>
+                        </Avatar>
+                        <div className="flex-1 rounded-lg bg-card p-3 ring-1 ring-foreground/10">
+                          <div className="text-xs font-medium">{comment.author}</div>
+                          <p className="mt-1 text-xs leading-5 text-muted-foreground">{comment.text}</p>
+                          <Button variant="link" size="xs" className="mt-1 h-auto px-0" onClick={() => replyToComment(thread.id, comment.author)}>
+                            Responder
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                    {thread.replies === 0 && (!comments[thread.id] || comments[thread.id].length === 0) && (
+                      <p className="text-xs text-muted-foreground">Sé el primero en responder.</p>
+                    )}
+                  </div>
+
+                  <div className="mt-4 flex items-center gap-2">
+                    <Label htmlFor={`reply-input-${thread.id}`} className="sr-only">Responder a este hilo</Label>
+                    <Input
+                      id={`reply-input-${thread.id}`}
+                      value={newCommentText[thread.id] || ''}
+                      onChange={(e) => setNewCommentText({ ...newCommentText, [thread.id]: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') handleAddComment(thread.id)
+                      }}
+                      className="bg-card"
+                      placeholder="Responder a este hilo..."
+                    />
+                    <Button size="icon" onClick={() => handleAddComment(thread.id)} aria-label="Enviar respuesta">
+                      <Send />
+                    </Button>
+                  </div>
+                </div>
+              </CardFooter>
+            </Card>
+          )}
+        </main>
+      </div>
+    )
+  }
 
   return (
     <div className="min-h-screen bg-muted/40 text-foreground">
@@ -915,6 +1184,7 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
             aria-label="Ir al inicio de Wiki UTOM"
           >
             <img src="/media/fontico.webp" alt="UTOM" className="h-9 w-auto object-contain sm:h-10" />
+            <span className="ml-2 text-lg font-bold tracking-tight">WikiUTOM</span>
           </a>
 
           {/* Navegación central: icono sobre texto */}
@@ -1073,7 +1343,7 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
                 <DropdownMenuItem onClick={() => setCurrentView('settings')}>
                   <Settings /> Ajustes de cuenta
                 </DropdownMenuItem>
-                <DropdownMenuItem variant="destructive" onClick={onLogout}>
+                <DropdownMenuItem variant="destructive" onClick={handleLogout}>
                   <LogOut /> Cerrar sesión
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -1127,7 +1397,7 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
               <Separator className="my-1" />
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Conectado como {displayName}</span>
-                <Button variant="destructive" size="sm" onClick={onLogout}>
+                <Button variant="destructive" size="sm" onClick={handleLogout}>
                   Cerrar sesión
                 </Button>
               </div>
@@ -1137,7 +1407,7 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
       </header>
 
       {/* Main body */}
-      <main className="mx-auto grid max-w-[1440px] grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:px-8 xl:grid-cols-[220px_minmax(0,1fr)_280px]">
+      <main className="mx-auto grid max-w-[1440px] grid-cols-1 gap-6 px-4 py-6 lg:grid-cols-[220px_minmax(0,1fr)] lg:px-8">
 
         {/* Barra lateral izquierda */}
         <aside className="hidden lg:block" aria-labelledby="sidebar-title">
@@ -1602,6 +1872,7 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
             </div>
           ) : (
           <>
+          {activeTab !== 'En tendencia' && (
           <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="text-sm font-medium text-primary first-letter:uppercase">{today}</p>
@@ -1613,6 +1884,7 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
               <Badge variant="secondary">{user.career}</Badge>
             </div>
           </div>
+          )}
 
           {/* Vista filtrada abierta desde la barra lateral o la navbar */}
           {activeTab !== 'Para ti' && (
@@ -1672,6 +1944,8 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
           </div>
           ) : (
           <>
+          {activeTab !== 'En tendencia' && (
+          <>
           {/* Búsqueda */}
           <div className="relative mb-3">
             <Label htmlFor="thread-search" className="sr-only">Buscar hilos</Label>
@@ -1696,7 +1970,11 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
               </Button>
             )}
           </div>
+          </>
+          )}
 
+          {activeTab !== 'En tendencia' && (
+          <>
           {/* Barra rápida para crear hilo */}
           <button
             type="button"
@@ -1713,6 +1991,8 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
               Crear hilo
             </span>
           </button>
+          </>
+          )}
 
           {/* Lista de hilos */}
           <div className="flex flex-col gap-4">
@@ -1730,7 +2010,38 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
                 </CardContent>
               </Card>
             )}
-            {!loading && !loadError && filteredThreads.map((thread) => (
+            {!loading && !loadError && !isCareersView && activeTab === 'En tendencia' && (
+              <Card>
+                <CardContent className="p-0">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-xs text-muted-foreground">
+                        <th className="px-4 py-3 w-12">#</th>
+                        <th className="px-4 py-3">Título</th>
+                        <th className="px-4 py-3 w-32 text-center">Reacciones</th>
+                        <th className="px-4 py-3 w-24 text-center">Acceso</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredThreads.map((thread, index) => (
+                        <tr key={thread.id} className="border-b last:border-0">
+                          <td className="px-4 py-3 font-medium tabular-nums">{index + 1}</td>
+                          <td className="px-4 py-3">{thread.title}</td>
+                          <td className="px-4 py-3 text-center tabular-nums">{thread.upvotes ?? 0}</td>
+                          <td className="px-4 py-3 text-center">
+                            <Button variant="link" size="sm" onClick={() => setDetailThreadId(thread.id)}>
+                              Ver
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </CardContent>
+              </Card>
+            )}
+
+            {!loading && !loadError && !( !isCareersView && activeTab === 'En tendencia' ) && filteredThreads.map((thread) => (
               <Card key={thread.id} id={`thread-${thread.id}`} className="scroll-mt-24 transition-shadow hover:shadow-sm">
                 <CardHeader>
                   <div className="flex items-start gap-3">
@@ -1746,29 +2057,7 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
                       <div className="mt-0.5 text-xs text-muted-foreground">{thread.role}</div>
                     </div>
                   </div>
-                  <CardAction>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Más opciones" />}>
-                        <MoreHorizontal />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-48">
-                        <DropdownMenuItem onClick={() => copyThreadLink(thread.id)}>
-                          <Link2 /> Copiar enlace
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => toggleSave(thread.id)}>
-                          <Bookmark /> {saved.includes(thread.id) ? 'Quitar de guardados' : 'Guardar hilo'}
-                        </DropdownMenuItem>
-                        {(thread.authorId === user.id || user.isAdmin) && (
-                          <>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem variant="destructive" onClick={() => deleteThread(thread)}>
-                              <Trash2 /> Eliminar hilo
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </CardAction>
+                  <CardAction />
                 </CardHeader>
 
                 <CardContent>
@@ -1875,19 +2164,74 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
                       <MessageCircle /> {thread.replies} respuestas
                     </Button>
 
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      onClick={() => toggleSave(thread.id)}
-                      className={cn('ml-auto', saved.includes(thread.id) ? 'bg-primary/10 text-primary' : 'text-muted-foreground')}
-                      aria-label={saved.includes(thread.id) ? 'Quitar de guardados' : 'Guardar hilo'}
-                      aria-pressed={saved.includes(thread.id)}
-                    >
-                      <Bookmark fill={saved.includes(thread.id) ? 'currentColor' : 'none'} />
-                    </Button>
-                    <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => shareThread(thread)} aria-label="Compartir">
-                      <Share2 />
-                    </Button>
+                    {/* Acciones secundarias: visibles en escritorio */}
+                    <div className="ml-auto hidden items-center gap-1 md:flex">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => toggleSave(thread.id)}
+                        className={cn(saved.includes(thread.id) ? 'bg-primary/10 text-primary' : 'text-muted-foreground')}
+                        aria-label={saved.includes(thread.id) ? 'Quitar de guardados' : 'Guardar hilo'}
+                        aria-pressed={saved.includes(thread.id)}
+                      >
+                        <Bookmark fill={saved.includes(thread.id) ? 'currentColor' : 'none'} />
+                      </Button>
+                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => shareThread(thread)} aria-label="Compartir">
+                        <Share2 />
+                      </Button>
+                      <Button variant="ghost" size="icon-sm" className="text-muted-foreground" onClick={() => copyThreadLink(thread.id)} aria-label="Copiar enlace">
+                        <Link2 />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-muted-foreground hover:text-destructive"
+                        onClick={() => openReportModal(thread.id)}
+                        aria-label="Denunciar publicación"
+                      >
+                        <Flag />
+                      </Button>
+                      {(thread.authorId === user.id || user.isAdmin) && (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-muted-foreground hover:text-destructive"
+                          onClick={() => deleteThread(thread)}
+                          aria-label="Eliminar hilo"
+                        >
+                          <Trash2 />
+                        </Button>
+                      )}
+                    </div>
+
+                    {/* Acciones secundarias en móvil: menú de tres puntos */}
+                    <DropdownMenu>
+                      <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" className="ml-auto text-muted-foreground md:hidden" aria-label="Más opciones" />}>
+                        <MoreHorizontal />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end" className="w-48">
+                        <DropdownMenuItem onClick={() => toggleSave(thread.id)}>
+                          <Bookmark /> {saved.includes(thread.id) ? 'Quitar de guardados' : 'Guardar hilo'}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => shareThread(thread)}>
+                          <Share2 /> Compartir
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => copyThreadLink(thread.id)}>
+                          <Link2 /> Copiar enlace
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => openReportModal(thread.id)}>
+                          <Flag /> Denunciar publicación
+                        </DropdownMenuItem>
+                        {(thread.authorId === user.id || user.isAdmin) && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem variant="destructive" onClick={() => deleteThread(thread)}>
+                              <Trash2 /> Eliminar hilo
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
 
                   {/* Comentarios */}
@@ -1969,59 +2313,6 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
         </section>
       )}
 
-        {/* Barra lateral derecha: avisos y temas */}
-        <aside className="hidden xl:block">
-          <div className="sticky top-24 flex flex-col gap-4">
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>Avisos importantes</CardTitle>
-                <CardAction>
-                  <Badge className="bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-400">OFICIAL</Badge>
-                </CardAction>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-1">
-                {campusNotices.length === 0 && (
-                  <p className="text-xs text-muted-foreground">Todavía no hay avisos publicados.</p>
-                )}
-                {campusNotices.slice(0, 3).map((notice, i) => (
-                  <button
-                    key={notice.id}
-                    type="button"
-                    onClick={() => openNoticeInFeed(notice.id)}
-                    className="group -mx-2 flex cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
-                  >
-                    <span className={cn('mt-1.5 size-1.5 shrink-0 rounded-full', i === 0 ? 'bg-amber-500' : 'bg-muted-foreground/40')} />
-                    <span className="text-xs leading-5 font-medium">
-                      {notice.title}
-                      <span className="block text-[11px] font-normal text-muted-foreground">{timeAgo(notice.publishedAt)}</span>
-                    </span>
-                    <ChevronRight className="mt-1 ml-auto size-3.5 shrink-0 text-muted-foreground/60 group-hover:text-primary" />
-                  </button>
-                ))}
-                <Button variant="link" size="xs" className="mt-1 self-start px-0" onClick={() => openNoticeInFeed(null)}>
-                  Ver todos los avisos →
-                </Button>
-              </CardContent>
-            </Card>
-
-            {popularTags.length > 0 && (
-              <Card size="sm">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <TrendingUp className="size-4 text-primary" /> Temas populares
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-wrap gap-2">
-                  {popularTags.map((tag) => (
-                    <Button key={tag} variant="secondary" size="xs" className="rounded-full" onClick={() => searchFor(tag)}>
-                      #{tag}
-                    </Button>
-                  ))}
-                </CardContent>
-              </Card>
-            )}
-          </div>
-        </aside>
       </main>
 
       {/* Diálogo: Crear nuevo hilo */}
@@ -2190,6 +2481,49 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Diálogo: Denunciar publicación */}
+      <Dialog open={reportModal} onOpenChange={(open) => setReportModal(open)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Denunciar publicación</DialogTitle>
+            <DialogDescription>
+              Selecciona el motivo del reporte. El equipo de moderación lo revisará.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="grid gap-2">
+              <Label htmlFor="report-reason">Motivo</Label>
+              <NativeSelect
+                id="report-reason"
+                value={reportReason}
+                onChange={(e) => setReportReason(e.target.value)}
+                className="w-full"
+              >
+                {['Spam', 'Lenguaje ofensivo', 'Información falsa', 'Acoso', 'Contenido inapropiado', 'Otro'].map((r) => (
+                  <NativeSelectOption key={r} value={r}>{r}</NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="report-description">Descripción (opcional)</Label>
+              <Textarea
+                id="report-description"
+                value={reportDescription}
+                onChange={(e) => setReportDescription(e.target.value)}
+                className="min-h-20 resize-none"
+                placeholder="Agrega más detalles..."
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose render={<Button type="button" variant="outline" />}>Cancelar</DialogClose>
+            <Button onClick={handleReportThread} disabled={reporting}>
+              {reporting ? <Loader2 className="animate-spin" /> : <Flag />} Enviar reporte
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

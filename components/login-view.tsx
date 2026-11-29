@@ -158,20 +158,20 @@ export default function LoginView({ onLogin }: LoginViewProps) {
     <div className="relative flex min-h-screen min-h-[100dvh] flex-col justify-between overflow-x-hidden overflow-y-auto bg-slate-950 text-foreground selection:bg-primary selection:text-primary-foreground">
       {/* Capa de fondo verde esmeralda (Estudiantes) */}
       <div
-        className={`pointer-events-none absolute inset-0 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-950 transition-opacity duration-700 ease-in-out ${isModerator ? 'opacity-0' : 'opacity-100'
+        className={`pointer-events-none fixed inset-0 bg-gradient-to-br from-emerald-950 via-emerald-900 to-teal-950 transition-opacity duration-700 ease-in-out ${isModerator ? 'opacity-0' : 'opacity-100'
           }`}
       >
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.16),transparent_60%)]" />
+        <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.16),transparent_60%)]" />
         <div className="absolute -top-32 left-1/4 size-96 animate-float-slow rounded-full bg-emerald-500/15 blur-3xl" />
         <div className="absolute right-1/4 -bottom-24 size-80 animate-float-slow rounded-full bg-teal-400/10 blur-3xl" />
       </div>
 
       {/* Capa de fondo azul navy (Moderadores) */}
       <div
-        className={`pointer-events-none absolute inset-0 bg-gradient-to-br from-[#020b18] via-[#071b3b] to-[#0b275b] transition-opacity duration-700 ease-in-out ${isModerator ? 'opacity-100' : 'opacity-0'
+        className={`pointer-events-none fixed inset-0 bg-gradient-to-br from-[#020b18] via-[#071b3b] to-[#0b275b] transition-opacity duration-700 ease-in-out ${isModerator ? 'opacity-100' : 'opacity-0'
           }`}
       >
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.18),transparent_60%)]" />
+        <div className="fixed inset-0 bg-[radial-gradient(ellipse_at_top,rgba(56,189,248,0.18),transparent_60%)]" />
         <div className="absolute -top-32 left-1/4 size-96 animate-float-slow rounded-full bg-blue-600/20 blur-3xl" />
         <div className="absolute right-1/4 -bottom-24 size-80 animate-float-slow rounded-full bg-indigo-500/15 blur-3xl" />
       </div>
@@ -184,20 +184,14 @@ export default function LoginView({ onLogin }: LoginViewProps) {
         <div className="w-full max-w-md">
 
           {/* Tarjeta de login centrada */}
-          <Card className="relative gap-6 py-6 shadow-lg sm:py-8 [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(8)]">
-            <div
-              className={`absolute top-0 right-0 left-0 h-1.5 transition-all duration-700 bg-gradient-to-r ${isModerator
-                ? 'from-blue-600 via-indigo-600 to-sky-500'
-                : 'from-emerald-500 via-emerald-600 to-teal-500'
-                }`}
-            />
+          <Card className="relative gap-6 border border-white/20 bg-white/10 py-6 text-white shadow-2xl backdrop-blur-2xl sm:py-8 [--card-spacing:--spacing(6)] sm:[--card-spacing:--spacing(8)]">
 
             {/* Cabecera con el logo oficial */}
             <CardHeader className="justify-items-center text-center">
               <div
                 role="tablist"
                 aria-label="Seleccionar modo de acceso"
-                className="mb-4 inline-flex items-center rounded-full border border-slate-200 bg-white p-1 shadow-xs"
+                className="mb-4 inline-flex items-center rounded-full border border-white/20 bg-white/10 p-1 shadow-xs backdrop-blur-md"
               >
                 <button
                   type="button"
@@ -206,7 +200,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   onClick={() => setIsModerator(false)}
                   className={`rounded-full px-4 py-1.5 text-xs transition-all duration-300 cursor-pointer select-none ${!isModerator
                     ? 'bg-emerald-600 text-white font-semibold shadow-xs'
-                    : 'bg-white text-emerald-600 font-medium hover:bg-emerald-50/70'
+                    : 'bg-transparent text-emerald-200 font-medium hover:bg-white/10'
                     }`}
                 >
                   Estudiantes
@@ -218,7 +212,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   onClick={() => setIsModerator(true)}
                   className={`rounded-full px-4 py-1.5 text-xs transition-all duration-300 cursor-pointer select-none ${isModerator
                     ? 'bg-blue-600 text-white font-semibold shadow-xs'
-                    : 'bg-white text-blue-600 font-medium hover:bg-blue-50/70'
+                    : 'bg-transparent text-blue-200 font-medium hover:bg-white/10'
                     }`}
                 >
                   Moderadores
@@ -231,7 +225,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                 className="mb-3 h-14 w-auto max-w-[210px] object-contain sm:h-16"
               />
               <h1 className="text-2xl font-semibold tracking-tight">Iniciar sesión</h1>
-              <h1 className="text-sm text-muted-foreground">Para continuar ingresa con tu matrícula y contraseña</h1>
+              <h1 className="text-sm text-white/70">Para continuar ingresa con tu matrícula y contraseña</h1>
             </CardHeader>
 
             <CardContent className="flex flex-col gap-6">
@@ -246,7 +240,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
               {/* Formulario */}
               <form onSubmit={handleLogin} className="grid gap-4">
                 <div className="relative">
-                  <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white" />
                   <Input
                     id="login-email"
                     type="text"
@@ -254,7 +248,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Matrícula"
                     aria-label="Matrícula"
-                    className={`h-10 pl-9 transition-colors duration-300 ${isModerator ? 'focus-visible:border-blue-600 focus-visible:ring-blue-500/50' : ''
+                    className={`h-10 pl-9 placeholder:text-white/70 transition-colors duration-300 ${isModerator ? 'focus-visible:border-blue-600 focus-visible:ring-blue-500/50' : ''
                       }`}
                     autoComplete="username"
                   />
@@ -262,7 +256,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
 
                 <div className="grid gap-1.5">
                   <div className="relative">
-                    <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Lock className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white" />
                     <Input
                       id="login-password"
                       type={showPassword ? 'text' : 'password'}
@@ -270,7 +264,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Contraseña"
                       aria-label="Contraseña"
-                      className={`h-10 pr-10 pl-9 transition-colors duration-300 ${isModerator ? 'focus-visible:border-blue-600 focus-visible:ring-blue-500/50' : ''
+                      className={`h-10 pr-10 pl-9 placeholder:text-white/70 transition-colors duration-300 ${isModerator ? 'focus-visible:border-blue-600 focus-visible:ring-blue-500/50' : ''
                         }`}
                       autoComplete="current-password"
                     />
@@ -279,7 +273,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                       variant="ghost"
                       size="icon-sm"
                       onClick={() => setShowPassword(!showPassword)}
-                      className="absolute top-1/2 right-1.5 -translate-y-1/2 text-muted-foreground"
+                      className="absolute top-1/2 right-1.5 -translate-y-1/2 text-white/70"
                       aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
                       aria-pressed={showPassword}
                     >
@@ -291,7 +285,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                       type="button"
                       variant="link"
                       size="xs"
-                      className={`h-auto px-0 text-xs transition-colors duration-500 ${isModerator ? 'text-blue-600 hover:text-blue-500' : ''
+                      className={`h-auto px-0 text-xs font-medium text-white/90 underline underline-offset-2 transition-colors duration-500 ${isModerator ? 'hover:text-white' : 'hover:text-white'
                         }`}
                       onClick={() => setForgotModal(true)}
                     >
@@ -300,7 +294,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
                   </div>
                 </div>
 
-                <Label className="cursor-pointer font-normal text-muted-foreground">
+                <Label className="cursor-pointer font-normal text-white/70">
                   <Checkbox
                     checked={rememberMe}
                     onCheckedChange={(checked) => setRememberMe(checked)}
@@ -334,7 +328,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
 
               <Separator />
 
-              <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+              <div className="flex items-center justify-center gap-1.5 text-xs text-white/70">
                 <ShieldCheck className={`size-3.5 transition-colors duration-500 ${isModerator ? 'text-blue-500' : 'text-primary'}`} />
                 <span>Autenticación institucional de la comunidad UTOM</span>
               </div>
@@ -393,7 +387,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
             </DialogDescription>
           </DialogHeader>
 
-          <ul className="space-y-2 text-xs leading-relaxed text-muted-foreground">
+          <ul className="space-y-2 text-xs leading-relaxed text-white/70">
             <li className="flex gap-2">
               <CheckCircle2 className={`mt-0.5 size-3.5 shrink-0 transition-colors duration-500 ${isModerator ? 'text-blue-600' : 'text-primary'}`} />
               <span>Si aún no la cambias, tu contraseña es tu matrícula (por ejemplo UTOM2413TIID).</span>
@@ -418,7 +412,7 @@ export default function LoginView({ onLogin }: LoginViewProps) {
             </div>
             <DialogTitle>{infoContent[infoModal].title}</DialogTitle>
           </DialogHeader>
-          <ul className="space-y-2 text-xs leading-relaxed text-muted-foreground">
+          <ul className="space-y-2 text-xs leading-relaxed text-white/70">
             {infoContent[infoModal].items.map((item) => (
               <li key={item} className="flex gap-2">
                 <CheckCircle2 className={`mt-0.5 size-3.5 shrink-0 transition-colors duration-500 ${isModerator ? 'text-blue-600' : 'text-primary'}`} />

@@ -4,6 +4,10 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { Button } from '@/components/ui/button'
+import {
+  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
+} from '@/components/ui/dialog'
+import { LogOut, Moon, Sun } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
@@ -54,10 +58,41 @@ export default function ModerationPage() {
   const [userId, setUserId] = useState<string | null>(null)
   const [perms, setPerms] = useState<ModPerms | null>(null)
 
+  const [themePreference, setThemePreference] = useState<'light' | 'system' | 'dark'>('system')
+  const [systemDark, setSystemDark] = useState(false)
+  const resolvedDark = themePreference === 'dark' || (themePreference === 'system' && systemDark)
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem('wiki-utom-theme')
+    if (stored === 'light' || stored === 'dark' || stored === 'system') {
+      setThemePreference(stored)
+    }
+  }, [])
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const update = () => setSystemDark(media.matches)
+    update()
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', resolvedDark)
+    return () => document.documentElement.classList.remove('dark')
+  }, [resolvedDark])
+
+  const handleThemeChange = (preference: 'light' | 'system' | 'dark') => {
+    setThemePreference(preference)
+    window.localStorage.setItem('wiki-utom-theme', preference)
+  }
+
   const [statusFilter, setStatusFilter] = useState('review')
   const [threads, setThreads] = useState<ModThread[]>([])
   const [fetchError, setFetchError] = useState<string | null>(null)
   const [actionLoading, setActionLoading] = useState<number | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<ModThread | null>(null)
+  const [deletePhysical, setDeletePhysical] = useState(false)
 
   const [expandedId, setExpandedId] = useState<number | null>(null)
   const [reports, setReports] = useState<Record<number, Report[]>>({})
@@ -96,7 +131,6 @@ export default function ModerationPage() {
   }, [])
 
   const loadThreads = async (status: string) => {
-    console.log('STATUS FILTER:', status)
     setLoading(true)
     setFetchError(null)
     try {
@@ -121,39 +155,8 @@ export default function ModerationPage() {
         .eq('status', status)
         .order('suspended_at', { ascending: false, nullsFirst: false })
 
-      console.log('THREADS DATA:', data)
-      console.log('THREADS ERROR:', error)
-
       if (error) {
-        console.error('SUPABASE ERROR:', error)
-        // Consulta simple SIN joins para verificar que los datos llegan.
-        const { data: simpleData, error: simpleError } = await supabase
-          .from('threads')
-          .select('*')
-          .eq('status', status)
-        console.log('SIMPLE THREADS DATA:', simpleData)
-        console.log('SIMPLE THREADS ERROR:', simpleError)
-        if (simpleError) {
-          console.error('SIMPLE SUPABASE ERROR:', simpleError)
-          throw simpleError
-        }
-        const mapped: ModThread[] = (simpleData || []).map((row: any) => ({
-          id: row.id,
-          title: row.title,
-          body: row.body,
-          category: row.category,
-          status: row.status,
-          reports_count: row.reports_count ?? 0,
-          suspended_at: row.suspended_at,
-          created_at: row.created_at,
-          author_id: row.author_id,
-          author_name: 'Usuario',
-          author_career: undefined,
-          author_student_id: undefined,
-        }))
-        setThreads(mapped)
-        setFetchError('El join con profiles fallo; mostrando datos sin autor. Revisa el nombre del FK.')
-        return
+        throw error
       }
 
       const mapped: ModThread[] = (data || []).map((row: any) => ({
@@ -172,13 +175,13 @@ export default function ModerationPage() {
       }))
       setThreads(mapped)
     } catch (e: any) {
-      console.error('LOAD THREADS EXCEPTION:', e)
       setFetchError(e?.message || 'No se pudieron cargar las publicaciones.')
       setThreads([])
     } finally {
       setLoading(false)
     }
   }
+
 
   useEffect(() => {
     if (allowed) loadThreads(statusFilter)
@@ -247,22 +250,30 @@ export default function ModerationPage() {
     }
   }
 
-  const handleDelete = async (thread: ModThread, physical = false) => {
+  const requestDelete = (thread: ModThread, physical = false) => {
     if (!userId || !perms?.can_delete_threads) return
-    if (!window.confirm(`Eliminar la publicacion "${thread.title}"?`)) return
+    setDeleteTarget(thread)
+    setDeletePhysical(physical)
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteTarget || !userId) return
+    const thread = deleteTarget
+    const physical = deletePhysical
+    setDeleteTarget(null)
     setActionLoading(thread.id)
     try {
       if (physical) {
-        await supabase.from('threads').delete().eq('id', thread.id)
+        await supabase.from("threads").delete().eq("id", thread.id)
       } else {
         await supabase
-          .from('threads')
+          .from("threads")
           .update({
-            status: 'deleted',
+            status: "deleted",
             moderated_by: userId,
-            moderation_reason: 'Contenido eliminado por incumplir las reglas',
+            moderation_reason: "Contenido eliminado por incumplir las reglas",
           })
-          .eq('id', thread.id)
+          .eq("id", thread.id)
       }
       setThreads((prev) => prev.filter((t) => t.id !== thread.id))
       if (expandedId === thread.id) setExpandedId(null)
@@ -273,7 +284,9 @@ export default function ModerationPage() {
     }
   }
 
+
   const handleLogout = async () => {
+    if (!window.confirm('¿Cerrar sesión?')) return
     await supabase.auth.signOut()
     router.replace('/')
   }
@@ -293,9 +306,19 @@ export default function ModerationPage() {
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
           <h1 className="text-lg font-semibold">Panel de moderación</h1>
-          <Button variant="outline" size="sm" onClick={handleLogout}>
-            Cerrar sesión
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => handleThemeChange(resolvedDark ? 'light' : 'dark')}
+              aria-label="Cambiar tema"
+            >
+              {resolvedDark ? <Sun className="size-5" /> : <Moon className="size-5" />}
+            </Button>
+            <Button variant="ghost" size="icon" onClick={handleLogout} aria-label="Cerrar sesión">
+              <LogOut className="size-5" />
+            </Button>
+          </div>
         </div>
       </header>
 
@@ -318,11 +341,6 @@ export default function ModerationPage() {
             {fetchError}
           </div>
         )}
-
-        <div className="mb-4 rounded-lg border bg-background p-3 text-xs">
-          <p>Total registros recibidos: {threads.length}</p>
-          <pre className="mt-2 max-h-60 overflow-auto">{JSON.stringify(threads, null, 2)}</pre>
-        </div>
 
         {loading ? (
           <p className="text-sm text-muted-foreground">Cargando publicaciones...</p>
@@ -413,7 +431,7 @@ export default function ModerationPage() {
                                 size="sm"
                                 variant="destructive"
                                 disabled={actionLoading === thread.id}
-                                onClick={() => handleDelete(thread, false)}
+                                onClick={() => requestDelete(thread, false)}
                               >
                                 Eliminar
                               </Button>
@@ -421,7 +439,7 @@ export default function ModerationPage() {
                                 size="sm"
                                 variant="outline"
                                 disabled={actionLoading === thread.id}
-                                onClick={() => handleDelete(thread, true)}
+                                onClick={() => requestDelete(thread, true)}
                               >
                                 Eliminar definitivamente
                               </Button>
@@ -436,6 +454,22 @@ export default function ModerationPage() {
             })}
           </div>
         )}
+        <Dialog open={deleteTarget !== null} onOpenChange={(open) => { if (!open) setDeleteTarget(null) }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Confirmar eliminacion</DialogTitle>
+              <DialogDescription>
+                {deleteTarget ? "Eliminar la publicacion \"" + deleteTarget.title + "\"? Esta accion no se puede deshacer." : ""}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDeleteTarget(null)}>Cancelar</Button>
+              <Button variant="destructive" onClick={confirmDelete} disabled={actionLoading !== null}>
+                {actionLoading !== null ? "Eliminando..." : "Eliminar"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </main>
     </div>
   )

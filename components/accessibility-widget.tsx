@@ -310,7 +310,7 @@ export default function AccessibilityWidget() {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="Abrir panel de accesibilidad"
         aria-expanded={isOpen}
-        className="group relative flex size-12 items-center justify-center rounded-full bg-blue-600 text-white shadow-xl ring-2 ring-white/80 transition-all duration-200 hover:scale-105 hover:bg-blue-700 active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-400 cursor-pointer"
+        className="group relative flex size-14 items-center justify-center rounded-full bg-[#123B66] text-white shadow-xl ring-2 ring-white/80 transition-all duration-200 hover:scale-105 hover:bg-[#0f2f52] active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#123B66]/40 cursor-pointer"
       >
         <Accessibility className="size-6 transition-transform duration-200 group-hover:scale-110" />
 
