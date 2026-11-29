@@ -66,6 +66,8 @@ interface Thread {
   title: string
   body: string
   score: number
+  upvotes: number
+  downvotes: number
   replies: number
   accent: string
   image?: { url: string; name: string }
@@ -87,8 +89,10 @@ const careerAccent: Record<string, string> = {
   'GAST': 'bg-amber-100 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400'
 }
 
-const toThread = (row: FeedThreadRow): Thread => {
+const toThread = (row: FeedThreadRow, voteCounts?: { upvotes: number; downvotes: number }): Thread => {
   const career = careerCode[row.author_career] ?? row.author_career
+  const upvotes = voteCounts ? voteCounts.upvotes : row.score > 0 ? row.score : 0
+  const downvotes = voteCounts ? voteCounts.downvotes : row.score < 0 ? Math.abs(row.score) : 0
   return {
     id: row.id,
     authorId: row.author_id,
@@ -101,6 +105,8 @@ const toThread = (row: FeedThreadRow): Thread => {
     title: row.title,
     body: row.body,
     score: row.score,
+    upvotes,
+    downvotes,
     replies: row.replies_count,
     accent: careerAccent[career] || careerAccent.TI,
     image: row.image_url ? { url: row.image_url, name: row.title } : undefined,
@@ -155,9 +161,11 @@ const IMAGE_MAX_MB = 5
 const PDF_MAX_MB = 20
 const TAGS_MAX = 5
 
+// Categorías del foro y filtros de la vista "Carreras": se elimina
+// "Convocatorias" y "Preguntas Frecuentes" pasa a "Todas las carreras".
 const initialCategories = [
   'TI', 'Biotecnología', 'Mercadotecnia', 'Gastronomía',
-  'Convocatorias', 'Preguntas Frecuentes',
+  'Todas las carreras',
 ]
 
 const categoryDot: Record<string, string> = {
@@ -167,6 +175,7 @@ const categoryDot: Record<string, string> = {
   'Gastronomía': 'bg-amber-500',
   'Convocatorias': 'bg-pink-500',
   'Preguntas Frecuentes': 'bg-muted-foreground',
+  'Todas las carreras': 'bg-slate-500',
 }
 
 const careerOptions = [
@@ -466,7 +475,7 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
     setLoadError(false)
     const [threadsRes, votesRes, savedRes, noticesRes, notificationsRes] = await Promise.all([
       supabase.from('feed_threads').select('*').order('created_at', { ascending: false }),
-      supabase.from('thread_votes').select('thread_id, vote_type').eq('user_id', user.id),
+      supabase.from('thread_votes').select('thread_id, user_id, vote_type'),
       supabase.from('saved_threads').select('thread_id').eq('user_id', user.id),
       supabase.from('notices').select('id, title, body, published_at').order('published_at', { ascending: false }),
       supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(50),
@@ -476,8 +485,27 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
       setLoadError(true)
       return
     }
-    setThreads((threadsRes.data as FeedThreadRow[]).map(toThread))
-    setVotes(Object.fromEntries(votesRes.data.map((v) => [v.thread_id, v.vote_type])))
+
+    const allVotes = (votesRes.data as { thread_id: number; user_id: string; vote_type: number }[]) || []
+    const userVotesMap: Record<number, number> = {}
+    const voteCountsMap: Record<number, { upvotes: number; downvotes: number }> = {}
+
+    for (const v of allVotes) {
+      if (v.user_id === user.id) {
+        userVotesMap[v.thread_id] = v.vote_type
+      }
+      if (!voteCountsMap[v.thread_id]) {
+        voteCountsMap[v.thread_id] = { upvotes: 0, downvotes: 0 }
+      }
+      if (v.vote_type === 1) {
+        voteCountsMap[v.thread_id].upvotes += 1
+      } else if (v.vote_type === -1) {
+        voteCountsMap[v.thread_id].downvotes += 1
+      }
+    }
+
+    setThreads((threadsRes.data as FeedThreadRow[]).map((row) => toThread(row, voteCountsMap[row.id])))
+    setVotes(userVotesMap)
     setSaved(savedRes.data.map((s) => s.thread_id))
     setCampusNotices((noticesRes.data as NoticeRow[]).map((n) => ({
       id: n.id, title: n.title, body: n.body, publishedAt: n.published_at,
@@ -535,7 +563,19 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
     const next = previous === amount ? 0 : amount
     const applyVote = (from: number, to: number) => {
       setVotes((current) => ({ ...current, [id]: to }))
-      setThreads((current) => current.map((t) => t.id === id ? { ...t, score: t.score - from + to } : t))
+      setThreads((current) =>
+        current.map((t) => {
+          if (t.id !== id) return t
+          const upDelta = (to === 1 ? 1 : 0) - (from === 1 ? 1 : 0)
+          const downDelta = (to === -1 ? 1 : 0) - (from === -1 ? 1 : 0)
+          return {
+            ...t,
+            score: t.score - from + to,
+            upvotes: Math.max(0, (t.upvotes ?? 0) + upDelta),
+            downvotes: Math.max(0, (t.downvotes ?? 0) + downDelta),
+          }
+        })
+      )
     }
     applyVote(previous, next)
     // Sin upsert: el usuario solo tiene permiso para actualizar vote_type, no thread_id
@@ -1789,27 +1829,39 @@ export default function ForumView({ user, onUserChange, onLogout }: ForumViewPro
                 <CardFooter className="flex-col items-stretch gap-0 bg-transparent p-0">
                   {/* Barra de acciones */}
                   <div className="flex items-center gap-1 px-4 py-2">
-                    <div className="flex items-center rounded-lg border bg-muted/40">
+                    <div className="flex items-center rounded-lg border bg-muted/40 overflow-hidden">
                       <Button
                         variant="ghost"
-                        size="icon-sm"
+                        size="sm"
                         onClick={() => toggleVote(thread.id, 1)}
                         aria-pressed={votes[thread.id] === 1}
-                        className={cn('rounded-r-none', votes[thread.id] === 1 ? 'bg-primary/10 text-primary' : 'text-muted-foreground')}
-                        aria-label="Votar a favor"
+                        className={cn(
+                          'h-7 gap-1.5 rounded-none px-2.5 text-xs font-medium transition-colors',
+                          votes[thread.id] === 1
+                            ? 'bg-primary/10 text-primary hover:bg-primary/15'
+                            : 'text-muted-foreground hover:text-foreground'
+                        )}
+                        aria-label="Me gusta"
                       >
-                        <ThumbsUp />
+                        <ThumbsUp className="size-3.5" />
+                        <span className="tabular-nums">{thread.upvotes ?? 0}</span>
                       </Button>
-                      <span className="min-w-7 text-center text-xs font-medium tabular-nums">{threadScore(thread)}</span>
+                      <Separator orientation="vertical" className="h-3.5 self-center" />
                       <Button
                         variant="ghost"
-                        size="icon-sm"
+                        size="sm"
                         onClick={() => toggleVote(thread.id, -1)}
                         aria-pressed={votes[thread.id] === -1}
-                        className={cn('rounded-l-none', votes[thread.id] === -1 ? 'bg-destructive/10 text-destructive' : 'text-muted-foreground')}
-                        aria-label="Votar en contra"
+                        className={cn(
+                          'h-7 gap-1.5 rounded-none px-2.5 text-xs font-medium transition-colors',
+                          votes[thread.id] === -1
+                            ? 'bg-destructive/10 text-destructive hover:bg-destructive/15'
+                            : 'text-muted-foreground hover:text-foreground'
+                        )}
+                        aria-label="No me gusta"
                       >
-                        <ThumbsDown />
+                        <ThumbsDown className="size-3.5" />
+                        <span className="tabular-nums">{thread.downvotes ?? 0}</span>
                       </Button>
                     </div>
 

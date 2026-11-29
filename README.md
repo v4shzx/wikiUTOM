@@ -40,7 +40,7 @@ En la UTOM la información importante suele quedar dispersa entre grupos de What
 | | Funcionalidad | Descripción |
 |---|---|---|
 | 🔑 | **Inicio de sesión institucional** | Acceso con correo `@utom.edu.mx` o matrícula, y recuperación de contraseña. |
-| 🧵 | **Foro por categorías** | Hilos de TI, Biotecnología, Mercadotecnia, Gastronomía, Convocatorias y Preguntas Frecuentes. |
+| 🧵 | **Foro por categorías** | Hilos de TI, Biotecnología, Mercadotecnia, Gastronomía y Todas las carreras. |
 | 🔎 | **Búsqueda y filtros** | Encuentra hilos por título, contenido o etiquetas (`#Horarios`, `#Material`…). |
 | 👍 | **Votos y comentarios** | Vota las mejores aportaciones y participa en la conversación. |
 | 🔥 | **Tendencias y avisos oficiales** | Destaca hilos populares y publicaciones oficiales de la universidad. |

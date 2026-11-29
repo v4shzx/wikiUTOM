@@ -102,7 +102,7 @@ CREATE TYPE public.carrera_utom AS ENUM ('TI', 'Biotecnología', 'Mercadotecnia'
 
 -- Categorías del foro (las mismas que muestra la vista Carreras)
 CREATE TYPE public.categoria_hilo AS ENUM (
-  'TI', 'Biotecnología', 'Mercadotecnia', 'Gastronomía', 'Convocatorias', 'Preguntas Frecuentes'
+  'TI', 'Biotecnología', 'Mercadotecnia', 'Gastronomía', 'Convocatorias', 'Preguntas Frecuentes', 'Todas las carreras'
 );
 
 -- Tipos de notificación que usa el panel de notificaciones
